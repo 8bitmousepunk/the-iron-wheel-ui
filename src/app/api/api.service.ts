@@ -9,10 +9,10 @@ import { environment } from '../../environments/environment';
 export class ApiService {
   private http = inject(HttpClient);
 
-  get(path: string, options?: {
+  get<T = unknown>(path: string, options?: {
     params?: HttpParams | Record<string, string | number | boolean | ReadonlyArray<string | number | boolean>>
-  }): Observable<any> {
-    return this.http.get(`${environment.baseUrl}/${path}`, options);
+  }): Observable<T> {
+    return this.http.get<T>(`${environment.baseUrl}/${path}`, options);
   }
 
   post(path: string, body: any | null, options?: {
@@ -21,10 +21,10 @@ export class ApiService {
     return this.http.post(`${environment.baseUrl}/${path}`, body, options);
   }
 
-  patch(path: string, body: any | null, options?: {
+  patch<T = unknown>(path: string, body: unknown, options?: {
     params?: HttpParams | Record<string, string | number | boolean | ReadonlyArray<string | number | boolean>>
-  }): Observable<any> {
-    return this.http.patch(`${environment.baseUrl}/${path}`, body, options);
+  }): Observable<T> {
+    return this.http.patch<T>(`${environment.baseUrl}/${path}`, body, options);
   }
 
   delete(path: string, options?: {

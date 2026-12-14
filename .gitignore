@@ -46,3 +46,9 @@ Thumbs.db
 
 # Environment variables
 src/environments
+
+/build/
+*.log
+.env*
+*.tmp
+*.swp

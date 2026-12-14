@@ -1,7 +1,7 @@
 <div class="skil-level-wrapper">
   <div class="title">{{ title }}</div>
   <div class="level">
-    <div (click)="onPointClick(index)" class="point" *ngxRepeat="maxLevel; let index = index">
+    <div (click)="onPointClick(index)" class="point" [class.editable]="editable" *ngxRepeat="maxLevel; let index = index">
       <app-icon [name]="index < level ? icons.PointFilled : icons.PointEmpty"></app-icon>
     </div>
   </div>

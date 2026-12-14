@@ -4,24 +4,35 @@
     <app-theme-button class="theme-button"></app-theme-button>
   </div>
 
-  <ul class="characters-list">
-    @for (character of characters$ | async; track character.id) {
-      <li class="character-item">
-        <a [routerLink]="character.id">
-          <div class="character-image">
-            <img src="/images/{{character.imageUrl}}">
-          </div>
-
-          <div class="character-info">
-            <div class="character-name">
-              <span>{{character.name}}</span>
+  @let state = roster();
+  @if (state.status === 'loading') {
+    <p class="roster-status" role="status">Loading characters…</p>
+  } @else if (state.status === 'failed') {
+    <div class="roster-status">
+      <p role="alert">Could not load the roster.</p>
+      <button type="button" (click)="loadRoster()">Retry</button>
+    </div>
+  } @else if (state.status === 'loaded' && state.characters.length) {
+    <ul class="characters-list">
+      @for (character of state.characters; track character.id) {
+        <li class="character-item">
+          <a [routerLink]="['/', character.id]">
+            @if (portraitUrl(character.imageUrl); as portrait) {
+              <div class="character-image">
+                <img #image [src]="portrait" alt="" (error)="image.hidden = true">
+              </div>
+            }
+            <div class="character-info">
+              <div class="character-name">
+                <span>{{ character.name }}</span>
+              </div>
+              <div class="player-name">{{ character.playerName }}</div>
             </div>
-            <div class="player-name">
-              {{character.playerName}}
-            </div>
-          </div>
-        </a>
-      </li>
-    }
-  </ul>
+          </a>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="roster-status" role="status">There are no characters.</p>
+  }
 </div>

@@ -1,110 +1,127 @@
-import { Component, inject, OnInit, DestroyRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, merge, map, switchMap, tap } from 'rxjs';
-import { CharactersService, CharacterCompact, Character, CharacterChanges } from '../characters';
+import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import { Character, CharactersService } from '../characters';
+import { characterPortraitUrl } from '../characters/character-portrait';
 import { CharacterSheetService } from './character-sheet.service';
 import { HeaderComponent } from '../header/header.component';
-import { StatsComponent, StatsChangeEvent } from './stats/stats.component';
-import { MeritsComponent, MeritsChangeEvent } from './merits/merits.component';
-import { StatsAdditionalComponent, StatsAdditionalChangeEvent } from './stats-additional/stats-additional.component';
-import { SkillSetComponent, SkillSetChangeEvent } from './skill-set/skill-set.component';
-import { IconComponent } from '../icon/icon.component';
-import { IconsToken } from '../icons';
+import { StatsComponent } from './stats/stats.component';
+import { MeritsComponent } from './merits/merits.component';
+import { StatsAdditionalComponent } from './stats-additional/stats-additional.component';
+import { SkillSetComponent } from './skill-set/skill-set.component';
 import { ThemeButtonComponent } from '../theme-button/theme-button.component';
+
+type SheetStatus = 'loading' | 'unavailable' | 'ready' | 'saving' | 'write-failed'
+  | 'refreshing' | 'refresh-failed';
+
+interface SheetVisit {
+  readonly id: string;
+}
 
 @Component({
   selector: 'app-character-sheet',
-  imports: [CommonModule, RouterLink, RouterLinkActive, HeaderComponent, StatsComponent, MeritsComponent, StatsAdditionalComponent, SkillSetComponent, IconComponent, ThemeButtonComponent],
+  imports: [AsyncPipe, RouterLink, RouterLinkActive, HeaderComponent, StatsComponent, MeritsComponent,
+    StatsAdditionalComponent, SkillSetComponent, ThemeButtonComponent],
+  providers: [CharacterSheetService],
   templateUrl: './character-sheet.component.html',
   styleUrl: './character-sheet.component.css'
 })
 export class CharacterSheetComponent implements OnInit {
-  private charactersService = inject(CharactersService);
-  private route = inject(ActivatedRoute);
-  private characterSheetService = inject(CharacterSheetService);
-  private destroyRef = inject(DestroyRef);
-  icons = inject(IconsToken);
+  private readonly charactersService = inject(CharactersService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private visit: SheetVisit | null = null;
 
-  readonly attributesIncreaseCost: number = 4;
-  readonly skillIncreaseCost: number = 2;
-
-  characters$!: Observable<CharacterCompact[]>;
-  id$!: Observable<string>;
-  character$!: Observable<Character>;
-
-  changes: CharacterChanges = {};
-  isChanged: boolean = false;
-
-  isLoading: boolean = false;
-  isSaving: boolean = false;
-
-  refresh$: Subject<void> = new Subject();
+  readonly editor = inject(CharacterSheetService);
+  readonly status = signal<SheetStatus>('loading');
+  readonly portraitUrl = characterPortraitUrl;
+  readonly portraitFailed = signal(false);
+  readonly characters$ = this.charactersService.getAll({ compact: true }).pipe(catchError(() => of([])));
 
   ngOnInit(): void {
-    this.characters$ = this.charactersService.getAll({compact: true});
-    this.id$ = this.route.params.pipe(map(({id}) => id));
-    this.character$ = merge(this.id$, this.refresh$.pipe(switchMap(() => this.id$))).pipe(
-      tap(() => this.isLoading = true),
-      switchMap(id => this.charactersService.get(id)),
-      tap(character => {
-        this.characterSheetService.initExperience(character.experience),
-        this.isLoading = false;
-        this.changes = {};
-        this.isChanged = false
-      })
-    );
-
-    this.characterSheetService.experience$.pipe(
+    this.route.paramMap.pipe(
+      map(params => params.get('id')!),
+      distinctUntilChanged(),
+      map(id => ({ id })),
+      tap(visit => {
+        this.visit = visit;
+        this.editor.clear();
+        this.portraitFailed.set(false);
+        this.status.set('loading');
+      }),
+      switchMap(visit => this.charactersService.get(visit.id).pipe(
+        map(character => ({ visit, character })),
+        catchError(() => of({ visit, character: null }))
+      )),
       takeUntilDestroyed(this.destroyRef)
-    ).subscribe(experience => {
-      this.commonChangeHanlder({ experience });
-    })
-  }
+    ).subscribe(({ visit, character }) => {
+      if (this.visit !== visit) return;
 
-  onStatsChange(changes: StatsChangeEvent): void {
-    this.commonChangeHanlder(changes);
-  }
-
-  onMeritsChange(changes: MeritsChangeEvent) {
-    this.commonChangeHanlder(changes);
-  }
-
-  onStatsAdditionalChange(changes: StatsAdditionalChangeEvent) {
-    this.commonChangeHanlder(changes);
-  }
-
-  onSkillSetChange(type: string, changes: SkillSetChangeEvent) {
-    this.commonChangeHanlder({
-      [`skills.${type}`]: changes
-    })
-  }
-
-  commonChangeHanlder(changes: Partial<Character>) {
-    this.changes = {
-      ...this.changes,
-      ...changes
-    };
-    this.isChanged = true;
+      if (character) {
+        this.showCharacter(character);
+      } else {
+        this.status.set('unavailable');
+      }
+    });
   }
 
   onRevert(): void {
-    this.characterSheetService.revert$.next();
-    this.changes = {};
-    this.isChanged = false;
+    if (!this.canEdit) return;
+
+    this.editor.revert();
+    this.status.set('ready');
   }
 
-  onSave(id: string): void {
-    this.isSaving = true;
-    this.charactersService.patch(id, this.changes).pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe(() => {
-      this.isSaving = false;
-      this.changes = {};
-      this.isChanged = false;
+  onSave(): void {
+    const visit = this.visit;
+    if (!visit || !this.canEdit || !this.editor.dirty()) return;
 
-      this.refresh$.next();
-    })
+    const patch = this.editor.patch();
+    this.editor.setEditable(false);
+    this.status.set('saving');
+    this.charactersService.patch(visit.id, patch).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => {
+        if (this.visit === visit) this.refresh(visit);
+      },
+      error: () => {
+        if (this.visit !== visit) return;
+
+        this.editor.setEditable(true);
+        this.status.set('write-failed');
+      }
+    });
+  }
+
+  retryRefresh(): void {
+    if (this.visit && this.status() === 'refresh-failed') this.refresh(this.visit);
+  }
+
+  private get canEdit(): boolean {
+    return this.status() === 'ready' || this.status() === 'write-failed';
+  }
+
+  private refresh(visit: SheetVisit): void {
+    this.status.set('refreshing');
+    this.charactersService.get(visit.id).pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: character => {
+        if (this.visit === visit) this.showCharacter(character);
+      },
+      error: () => {
+        if (this.visit === visit) this.status.set('refresh-failed');
+      }
+    });
+  }
+
+  private showCharacter(character: Character): void {
+    if (this.editor.draft()?.imageUrl !== character.imageUrl) this.portraitFailed.set(false);
+
+    this.editor.load(character);
+    this.status.set('ready');
   }
 }

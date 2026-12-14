@@ -1,8 +1,9 @@
 <div class="skill-set-wrapper">
   <ul class="skill-set-list">
-    @for (skillItem of skillList; track $index) {
+    @for (skill of skillSet() | keyvalue: null; track skill.key) {
       <li class="skill-set-item">
-        <app-skill-level [title]="skillItem.title" [level]="skillItem.level" [editable]="editable" [increaseCost]="increaseCost" (change)="onLevelChange(skillItem.key, $event)"></app-skill-level>
+        <app-skill-level [title]="skill.key" [level]="level(skill.value)" [editable]="!!group()"
+          (pointSelected)="selectPoint(skill.key, $event)"></app-skill-level>
       </li>
     }
   </ul>

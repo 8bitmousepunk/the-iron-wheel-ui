@@ -17,15 +17,17 @@
 .point {
   width: 20px;
   height: 20px;
+}
 
+.point.editable {
   cursor: pointer;
   transition: transform 0.1s ease;
 }
 
-.point:hover {
+.point.editable:hover {
   transform: scale(1.2);
 }
 
-.point:active {
+.point.editable:active {
   transform: scale(0.9);
 }

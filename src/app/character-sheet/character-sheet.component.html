@@ -1,5 +1,6 @@
 <div class="character-sheet-wrapper">
-  @let character = character$ | async;
+  @let character = editor.draft();
+  @let sheetStatus = status();
 
   <div class="header">
     <div class="header-content">
@@ -11,25 +12,26 @@
   <div class="navigation">
     <div class="navigation-section">
       <ul class="navigation-items">
+        <li class="navigation-item"><a routerLink="/">Roster</a></li>
         @for (character of characters$ | async; track character.id) {
-          <li class="navigation-item" >
-            <a routerLinkActive="active" [routerLink]="['/', character.id]">{{ character.playerName }}</a>
+          <li class="navigation-item">
+            <a routerLinkActive="active" ariaCurrentWhenActive="page" [routerLink]="['/', character.id]">{{ character.name }} · {{ character.playerName }}</a>
           </li>
         }
       </ul>
 
       <div class="controls">
-        @if (!isLoading && isChanged && character && !isSaving) {
-          <button (click)="onSave(character.id)" class="control control-save">
-            <app-icon class="control-icon" [name]="icons.Save"></app-icon>
+        @if (sheetStatus === 'saving') {
+          <span role="status">Saving…</span>
+        } @else if (sheetStatus === 'refreshing') {
+          <span role="status">Refreshing sheet…</span>
+        } @else if (sheetStatus === 'refresh-failed') {
+          <button type="button" class="control" (click)="retryRefresh()">Reload sheet</button>
+        } @else if ((sheetStatus === 'ready' || sheetStatus === 'write-failed') && editor.dirty()) {
+          <button type="button" class="control" (click)="onSave()">
+            {{ sheetStatus === 'write-failed' ? 'Retry save' : 'Save' }}
           </button>
-          <button (click)="onRevert()" class="control control-revert">
-            <app-icon class="control-icon" [name]="icons.Revert"></app-icon>
-          </button>
-        } @else if (isSaving) {
-          <div class="saving-loader">
-            Saving...
-          </div>
+          <button type="button" class="control" (click)="onRevert()">Revert</button>
         }
         <app-theme-button class="theme-button"></app-theme-button>
       </div>
@@ -37,11 +39,13 @@
   </div>
   <div class="info">
 
-    @if(!isLoading && character) {
+    @if (character) {
       <div class="info-section">
-        <div class="character-image">
-          <img src="/images/{{character.imageUrl}}">
-        </div>
+        @if (!portraitFailed() && portraitUrl(character.imageUrl); as portrait) {
+          <div class="character-image">
+            <img [src]="portrait" alt="" (error)="portraitFailed.set(true)">
+          </div>
+        }
         <div class="character-name">
           {{ character.name }}
         </div>
@@ -69,18 +73,23 @@
     }
   </div>
   <div class="sheet">
-    @if (!isLoading && character) {
-      <div class="sheet-wrapper">
+    @if (sheetStatus === 'write-failed') {
+      <p class="loader" role="alert">Could not save your changes. Retry the save or revert your edits.</p>
+    } @else if (sheetStatus === 'refresh-failed') {
+      <p class="loader" role="alert">Changes were saved, but the sheet could not be refreshed. Reload the sheet to continue editing.</p>
+    }
+    @if (character) {
+      <div class="sheet-wrapper" [attr.inert]="sheetStatus === 'ready' || sheetStatus === 'write-failed' ? null : ''">
         <div class="section">
           <div class="section-row">
             <div class="section-column stats">
-              <app-stats [character]="character!" (statsChange)="onStatsChange($event)"></app-stats>
+              <app-stats [character]="character"></app-stats>
             </div>
             <div class="section-column merits">
-              <app-merits [character]="character" (meritsChange)="onMeritsChange($event)"></app-merits>
+              <app-merits [character]="character"></app-merits>
             </div>
             <div class="section-column">
-              <app-stats-additional [character]="character" (statsAdditionalChange)="onStatsAdditionalChange($event)"></app-stats-additional>
+              <app-stats-additional [character]="character"></app-stats-additional>
             </div>
           </div>
         </div>
@@ -88,13 +97,13 @@
           <h3 class="section-header">Attributes</h3>
           <div class="section-row">
             <div class="section-column">
-              <app-skill-set [skillSet]="character.attributes.mental" [editable]="true" [increaseCost]="attributesIncreaseCost"></app-skill-set>
+              <app-skill-set [skillSet]="character.attributes.mental"></app-skill-set>
             </div>
             <div class="section-column">
-              <app-skill-set [skillSet]="character.attributes.physical" [editable]="false" [increaseCost]="attributesIncreaseCost"></app-skill-set>
+              <app-skill-set [skillSet]="character.attributes.physical"></app-skill-set>
             </div>
             <div class="section-column">
-              <app-skill-set [skillSet]="character.attributes.social" [editable]="false" [increaseCost]="attributesIncreaseCost"></app-skill-set>
+              <app-skill-set [skillSet]="character.attributes.social"></app-skill-set>
             </div>
           </div>
         </section>
@@ -103,21 +112,24 @@
           <h3 class="section-header">Skills</h3>
           <div class="section-row">
             <div class="section-column">
-              <app-skill-set [skillSet]="character.skills.mental" [editable]="true" [increaseCost]="skillIncreaseCost" (skillSetChange)="onSkillSetChange('mental', $event)"></app-skill-set>
+              <app-skill-set [skillSet]="character.skills.mental" group="mental"></app-skill-set>
             </div>
             <div class="section-column">
-              <app-skill-set [skillSet]="character.skills.physical" [editable]="true" [increaseCost]="skillIncreaseCost" (skillSetChange)="onSkillSetChange('physical', $event)"></app-skill-set>
+              <app-skill-set [skillSet]="character.skills.physical" group="physical"></app-skill-set>
             </div>
             <div class="section-column">
-              <app-skill-set [skillSet]="character.skills.social" [editable]="true" [increaseCost]="skillIncreaseCost" (skillSetChange)="onSkillSetChange('social', $event)"></app-skill-set>
+              <app-skill-set [skillSet]="character.skills.social" group="social"></app-skill-set>
             </div>
           </div>
         </section>
       </div>
-    } @else {
+    } @else if (sheetStatus === 'unavailable') {
       <div class="loader">
-        Loading...
+        <p role="alert">This character sheet is unavailable.</p>
+        <a routerLink="/">Return to roster</a>
       </div>
+    } @else {
+      <p class="loader" role="status">Loading character sheet…</p>
     }
   </div>
 </div>

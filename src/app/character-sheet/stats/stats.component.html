@@ -1,24 +1,24 @@
 <div class="stats-wrapper">
   <div class="health">
-    <div class="label">Health</div>
+    <div class="label">Health <span>({{ character.maxHealth }} boxes)</span></div>
     <div class="value">
-      @for (healthPoint of health; track $index) {
-        <app-icon class="value-icon" [name]="healthPoint | statsHealthIcon" (click)="onHealthIconCLick($index)"></app-icon>
+      @for (healthPoint of character.health; track $index) {
+        <app-icon class="value-icon" [name]="healthPoint | statsHealthIcon" (click)="editor.cycleHealth($index)"></app-icon>
       }
     </div>
   </div>
 
   <div class="willpower">
-    <div class="label">Willpower</div>
+    <div class="label">Willpower <span>({{ character.willpower }} / {{ character.maxWillpower }})</span></div>
     <div class="value">
-      <app-icon class="value-icon" (click)="onWillpowerIconClick(index)" *ngxRepeat="character.maxWillpower; let index = index" [name]="index < willpower ? icons.PointFilled : icons.PointCrossed"></app-icon>
+      <app-icon class="value-icon" (click)="editor.changeWillpower(index)" *ngxRepeat="character.maxWillpower; let index = index" [name]="index < character.willpower ? icons.PointFilled : icons.PointCrossed"></app-icon>
     </div>
   </div>
 
   <div class="integrity">
-    <div class="label">Integrity</div>
+    <div class="label">Integrity <span>({{ character.integrity }} / {{ character.maxIntegrity }})</span></div>
     <div class="value">
-      <app-icon class="value-icon" (click)="onIntegrityIconClick(index)" *ngxRepeat="character.maxIntegrity; let index = index" [name]="index < integrity ? icons.PointFilled : icons.PointCrossed"></app-icon>
+      <app-icon class="value-icon" (click)="editor.changeIntegrity(index)" *ngxRepeat="character.maxIntegrity; let index = index" [name]="index < character.integrity ? icons.PointFilled : icons.PointCrossed"></app-icon>
     </div>
   </div>
 </div>

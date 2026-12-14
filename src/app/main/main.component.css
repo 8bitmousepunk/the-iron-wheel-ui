@@ -73,3 +73,12 @@
   text-decoration: none;
   text-align: center;
 }
+
+.roster-status {
+  margin: auto;
+  text-align: center;
+}
+
+.character-image:has(img[hidden]) {
+  display: none;
+}

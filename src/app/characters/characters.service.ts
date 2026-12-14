@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, delay } from 'rxjs';
-import { Character, CharacterCompact } from './characters.model';
+import { Observable } from 'rxjs';
+import { Character, CharacterCompact, CharacterPatch } from './characters.model';
 import { ApiService } from '../api/api.service';
 
 @Injectable({
@@ -9,26 +9,21 @@ import { ApiService } from '../api/api.service';
 export class CharactersService {
   private apiService = inject(ApiService);
 
-  getAll(options?: {compact?: boolean}): Observable<Character[] | CharacterCompact[]> {
+  getAll(options: { compact: true }): Observable<CharacterCompact[]>;
+  getAll(options?: { compact?: false }): Observable<Character[]>;
+  getAll(options?: { compact?: boolean }): Observable<CharacterCompact[] | Character[]>;
+  getAll(options?: { compact?: boolean }): Observable<CharacterCompact[] | Character[]> {
     if (options?.compact) {
-      return this.apiService.get('characters', {params: { compact: true }}).pipe(
-        // delay(3 * 1000) // for dev purposes
-      )
+      return this.apiService.get<CharacterCompact[]>('characters', { params: { compact: true } });
     }
-    return this.apiService.get('characters').pipe(
-      // delay(3 * 1000) // for dev purposes
-    );
+    return this.apiService.get<Character[]>('characters');
   }
 
   get(id: string): Observable<Character> {
-    return this.apiService.get(`characters/${id}`).pipe(
-      // delay(3 * 1000) // for dev purposes
-    );
+    return this.apiService.get<Character>(`characters/${encodeURIComponent(id)}`);
   }
 
-  patch(id: string, changes: Partial<Character>) {
-    return this.apiService.patch(`characters/${id}`, changes).pipe(
-      // delay(3 * 1000) // for dev purposes
-    );
+  patch(id: string, changes: CharacterPatch): Observable<null> {
+    return this.apiService.patch<null>(`characters/${encodeURIComponent(id)}`, changes);
   }
 }

@@ -25,7 +25,7 @@ export interface Character {
   skills: Skills;
 }
 
-export type CharacterCompact = Pick<Character, 'id' | 'name' | 'playerName' | 'imageUrl'>
+export type CharacterCompact = Pick<Character, 'id' | 'name' | 'playerName' | 'imageUrl'>;
 
 export enum HealthPoint {
   Healthy = 'healthy',
@@ -101,7 +101,9 @@ export interface SkillWithSpecification {
 
 export type Skill = SkillWithSpecification | number;
 
-export type CharacterChanges = Partial<Character>
+export type CharacterPatch =
+  Partial<Pick<Character, 'health' | 'willpower' | 'integrity' | 'beats' | 'experience' | 'merits'>>
+  & Partial<Record<`armor.${keyof Armor}` | `skills.${keyof Skills}.${string}`, number>>;
 
 export interface Armor {
   melee: number;
