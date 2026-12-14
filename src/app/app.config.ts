@@ -1,12 +1,13 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideFirebaseApp, initializeApp } from '@angular/fire/app';
-import { getAuth, provideAuth } from '@angular/fire/auth';
+import { connectAuthEmulator, getAuth, provideAuth } from '@angular/fire/auth';
 import { provideAngularSvgIcon } from 'angular-svg-icon';
 
-import { environment } from '../environments/environment';
+import { environment } from '../environments/environment.local';
 import { routes } from './app.routes';
+import { authInterceptor } from './auth/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -21,8 +22,14 @@ export const appConfig: ApplicationConfig = {
       messagingSenderId: environment.messagingSenderId,
       appId: environment.appId
     })),
-    provideAuth(() => getAuth()),
-    provideHttpClient(),
+    provideAuth(() => {
+      const auth = getAuth();
+      if ('authEmulatorUrl' in environment && typeof environment.authEmulatorUrl === 'string') {
+        connectAuthEmulator(auth, environment.authEmulatorUrl, { disableWarnings: true });
+      }
+      return auth;
+    }),
+    provideHttpClient(withInterceptors([authInterceptor])),
     provideAngularSvgIcon()
   ]
 };

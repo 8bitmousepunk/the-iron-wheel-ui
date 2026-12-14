@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideAngularSvgIcon } from 'angular-svg-icon';
-import { environment } from '../../environments/environment';
+import { environment } from '../../environments/environment.local';
 import { sheetFixture } from './character-sheet.fixture';
 import { CharacterSheetComponent } from './character-sheet.component';
 

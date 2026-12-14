@@ -4,13 +4,14 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
-To start a local development server, run:
+From the sibling `the-iron-wheel-api` repository, run `npm run start:local` to start the API and the Firebase Auth and Firestore emulators. Then run these commands in the UI repository.
 
-```bash
-ng serve
+```sh
+npm ci
+npm run start:local
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Open [http://127.0.0.1:4200](http://127.0.0.1:4200). The local build uses `src/environments/environment.local.ts`. Create an email/password user in the Auth emulator before signing in. See the [local walkthrough](specs/001-campaign-character-ui/quickstart.md) for setup and test data.
 
 ## Code scaffolding
 
@@ -28,13 +29,7 @@ ng generate --help
 
 ## Building
 
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Run `npm run build:local` to build against the local emulators. For `npm run build`, supply the production Firebase web configuration and API `baseUrl` as the named `environment` export in the ignored `src/environments/environment.ts` file. Angular selects that file for production builds. Build artifacts go in `dist/`.
 
 ## Running unit tests
 

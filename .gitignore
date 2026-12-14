@@ -45,7 +45,7 @@ Thumbs.db
 .firebase
 
 # Environment variables
-src/environments
+/src/environments/environment.ts
 
 /build/
 *.log
